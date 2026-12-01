@@ -1,0 +1,15 @@
+# 真实配置、密钥、日志、备份一律不进库
+*.env
+config.yaml
+config.yml
+*.key
+*.pem
+credentials.json
+*.log
+out/
+backup_windowless_*/
+*.xml
+!templates/task-template.xml
+
+__pycache__/
+*.pyc

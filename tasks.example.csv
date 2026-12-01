@@ -1,0 +1,3 @@
+TaskName,Script,Arguments
+MyHelper,"C:\path\to\helper\helper.py","do_something"
+MyWxEnter,"C:\path\to\helper\run_with_log.py","""C:\path\to\helper\out\enter_log.txt"" ""C:\path\to\helper\send_enter.py"""
