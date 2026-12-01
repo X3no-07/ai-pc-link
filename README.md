@@ -59,9 +59,21 @@
 
 `tasks.example.csv` 的格式：`TaskName,Script,Arguments`，只给那些原来是 `.cmd` 的任务填；`python.exe` 直起的任务脚本会自动换解释器，不用填。
 
+## 一键安装整条链路
+
+不想一步步搭，用 `install-full.ps1`，一次装完 Tailscale + SSH + Windows-MCP + 常驻助手 + 防火墙 + winremote：
+
+```powershell
+.\scripts\install-full.ps1 -SSHPublicKey "ssh-ed25519 AAAAC3... ai-node" -MuseTailscaleIP "100.74.x.x"
+```
+
+不传 `-MuseTailscaleIP` 也能装，只是防火墙那步会跳过、装完自己补。没传 `-TailscaleAuthKey` 的话，装完自己跑 `tailscale up` 手动登录。MCP 的 token 没传就现场生成，只存在本机 `desktop-control\private\credentials.json` 里，屏幕上不显示。
+
+诚实说明：**这个脚本没在干净电脑上从头跑通过**。它是从一台真实电脑的配置提炼出来的，先跑 `-WhatIf` 看一遍它要动什么，再分段跑，跑通了再当一键安装用。
+
 ## 安全检查（抄自 cua-windows-desktop-control 的清单，照着验）
 
-桌面操控服务本身没有密码，谁能连上端口，谁就能动鼠标键盘。所以：
+原版 Windows-MCP 和 cua 的服务本身没有密码，谁能连上端口，谁就能动鼠标键盘。这套做法在外面多加了一层 token 鉴权：常驻助手启动时生成 token 存在本机，服务没它起不来，而且只绑 `127.0.0.1`，对外只走常驻助手按 IP 白名单放行的代理口。所以：
 
 - 8765 这类操控端口只绑 `127.0.0.1`，或者防火墙只放行 Tailscale 网段 `100.64.0.0/10`，不要放 `Any`。
 - SSH 只认密钥，`PasswordAuthentication` 是开是关要自己查清楚，不能不知道。
@@ -70,7 +82,7 @@
 
 ## 可选：winremote-mcp（带密码鉴权、JPEG 截图）
 
-Windows-MCP 本身没有密码、截图是 PNG；想要密码鉴权和更小的截图，可以再装一个 winremote-mcp（0.4.24），它和 Windows-MCP 各占一个端口、互不干扰：
+原版 Windows-MCP 截图是 PNG；想要更小的截图，可以再装一个 winremote-mcp（0.4.24），它和 Windows-MCP 各占一个端口、互不干扰：
 
 ```
 .\scripts\install-winremote-mcp.ps1 -InstallDir "D:\winremote"
@@ -80,8 +92,14 @@ Windows-MCP 本身没有密码、截图是 PNG；想要密码鉴权和更小的�
 
 实测（2026-12-02，一台真实电脑，MCP 客户端经 streamable-http 连本机）：
 - 初始化约 15ms；`Snapshot` 全屏降到 1920 宽、质量 75 约 200ms，传回来约 240KB；原分辨率、质量 60 约 110–190ms，约 300–490KB。比 Windows-MCP 的 PNG 截图小一个量级。
-- 注意一个坑：原分辨率、质量 75 的全屏图超过了 MCP 客户端单条 SSE 事件 1MB 的上限，客户端收不到、直接报错。截图时要传 `max_width`（比如 1920）或把 `quality` 降下来。
+- 截图上限已经修了：原分辨率、质量 75 的全屏图超过 MCP 客户端单条 SSE 事件 1MB 的上限，客户端收不到、直接报错。现在用 `scripts/winremote_snapshot.py`，宽默认压到 1920、质量 75，实测 265ms、JPEG 180,076 字节，稳稳在上限之下。以后截图走这个脚本，别直接调默认参数的 `Snapshot`。
 - 密钥别放命令行：`--auth-key` 会明文出现在进程列表里，改走 `--config winremote.toml`；密钥文件权限只给 SYSTEM + Administrators 不够，非提权的进程读不到自己的密钥文件，要把当前用户也加上只读。
+
+## 两个服务怎么分工
+
+- **Windows-MCP**：能读界面元素树（按名字找按钮、读窗口结构），截图是 PNG。缺点是它有个 `USER_CONTROL` 保护：真人动过鼠标键盘之后，代理操作会被挡住，得等它自己放行。
+- **winremote-mcp**：只有截图 + OCR + 坐标点击，没有元素树。想点某个东西，用 `AnnotatedSnapshot`（实测 235ms、约 197KB）拿一张带编号框的图和坐标，再按坐标点。它不受 `USER_CONTROL` 影响，Windows-MCP 卡住的时候它照样能用。
+- 一句话：要按名字找东西用 Windows-MCP，要快、要稳、要绕开卡住的保护用 winremote。
 
 ## 这个仓库里有什么
 
@@ -98,6 +116,9 @@ scripts/
   install-winremote-mcp.ps1  # 可选：装 winremote-mcp（密码鉴权、JPEG 截图）
   run_winremote.py           # winremote 服务的无窗口启动器（密钥走配置文件）
   rotate-winremote-key.py    # 轮换 winremote 密钥并收紧文件权限
+  winremote_snapshot.py      # 安全截图：宽压到 1920、质量 75，绕开 1MB 上限
+  winremote_annotated.py     # 测 AnnotatedSnapshot：带编号框的图 + 元素坐标
+  install-full.ps1           # 一键装整条链路（没在干净电脑上跑通过，先当半成品）
 tasks.example.csv            # .cmd 任务的映射表示例
 templates/
   task-template.xml          # 新建任务的 XML 模板（占位符版）

@@ -1,6 +1,6 @@
 # 安全检查清单
 
-桌面操控服务本身没有密码：谁能连上端口，谁就能动鼠标、键盘和命令。所以安全不在服务里，在网络层。这张清单就是安全模型，每一项都要真的跑过命令才算验过，不能凭感觉打勾。
+先说清一件事：原版 Windows-MCP 和 cua 的服务本身没有密码，谁能连上端口，谁就能动鼠标、键盘和命令。这套做法在原版外面多加了一层 token 鉴权——常驻助手启动时会生成一个 token，存在本机 `private\credentials.json` 里，服务没有它起不来（`mcp_server.py` 里没 token 直接报错退出），而且服务只绑 `127.0.0.1:8765`，对外只经过常驻助手的代理口（8766），代理口再按 IP 白名单放行。网络层和 token 层是两道锁，缺一道都不行。这张清单就是安全模型，每一项都要真的跑过命令才算验过，不能凭感觉打勾。
 
 ## 装之前
 
@@ -25,6 +25,9 @@
 - SSH 只认密钥：`sshd_config` 里 `PasswordAuthentication no`，密钥文件权限只给了 SYSTEM 和 Administrators。
 - winremote 的密钥文件（`auth_key.txt`、`winremote.toml`）权限是 SYSTEM + Administrators + 当前用户只读；密钥从没上过命令行，进程列表里查不到。
 - 常驻助手的开机启动有两道：Startup 文件夹的 VBS 立即启动，和一个登录后延迟 1 分钟启动的计划任务（电池限制已关），后者是抄 cua 的做法。
+- 主操控通道带 token 鉴权（2026-12-02 01:30 实查）：`mcp_server.py` 从环境变量 `WINDOWS_MCP_AUTH_KEY` 取 token，`auth_key=token` 传给 FastMCP，没 token 服务起不来；`http_host_origin_protection` 开着，`allowed_origins` 为空。Windows-MCP 0.8.8 / fastmcp 3.4.11，版本被适配器锁死，升级前要先改适配器。
+- 截图上限已修（2026-12-02 01:30 实测）：`scripts/winremote_snapshot.py` 把宽默认压到 1920、质量 75，实测 265ms、JPEG 180,076 字节，稳稳在 MCP 客户端单条 1MB 上限之下；`AnnotatedSnapshot` 实测 235ms、196,978 字节，能返回带坐标的元素列表（当时空闲桌面只认出 1 个元素——认出多少取决于屏幕上有什么，不代表工具坏了）。
+- 整条链路的一键安装脚本 `scripts/install-full.ps1`（Tailscale + SSH + Windows-MCP + 自启 + 防火墙 + winremote）已写好，但**没在干净电脑上从头跑通过**，先当半成品用：先跑 `-WhatIf`，再分段跑。
 
 ## 平时
 
