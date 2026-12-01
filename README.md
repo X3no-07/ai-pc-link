@@ -68,6 +68,21 @@
 - 验两遍：网段内 `curl http://<Tailscale-IP>:8765/status` 要通；网段外（比如手机开流量）`curl http://<局域网-IP>:8765/status` 必须超时/拒绝，通了就是防火墙没生效，先修好再继续。
 - 令牌、密钥、Tailscale IP、用户名、电脑路径一律不进这个仓库。只放 `config.example.*`，不放真实配置。
 
+## 可选：winremote-mcp（带密码鉴权、JPEG 截图）
+
+Windows-MCP 本身没有密码、截图是 PNG；想要密码鉴权和更小的截图，可以再装一个 winremote-mcp（0.4.24），它和 Windows-MCP 各占一个端口、互不干扰：
+
+```
+.\scripts\install-winremote-mcp.ps1 -InstallDir "D:\winremote"
+```
+
+装完是这样：venv 里 0.4.24，计划任务 `MuseWinremoteServer`（登录后延迟 1 分钟启动，电池限制已关），服务只绑 `127.0.0.1:8091`（8090 常被别的程序占），密钥只存在本机 `winremote.toml` 里，启动命令上看不到密钥。
+
+实测（2026-12-02，一台真实电脑，MCP 客户端经 streamable-http 连本机）：
+- 初始化约 15ms；`Snapshot` 全屏降到 1920 宽、质量 75 约 200ms，传回来约 240KB；原分辨率、质量 60 约 110–190ms，约 300–490KB。比 Windows-MCP 的 PNG 截图小一个量级。
+- 注意一个坑：原分辨率、质量 75 的全屏图超过了 MCP 客户端单条 SSE 事件 1MB 的上限，客户端收不到、直接报错。截图时要传 `max_width`（比如 1920）或把 `quality` 降下来。
+- 密钥别放命令行：`--auth-key` 会明文出现在进程列表里，改走 `--config winremote.toml`；密钥文件权限只给 SYSTEM + Administrators 不够，非提权的进程读不到自己的密钥文件，要把当前用户也加上只读。
+
 ## 这个仓库里有什么
 
 ```
@@ -80,9 +95,13 @@ scripts/
   convert-to-windowless.ps1  # 备份 + 改造
   run_with_log.py            # 无窗口起脚本并写日志
   new-hidden-task.ps1        # 新建无窗口任务
+  install-winremote-mcp.ps1  # 可选：装 winremote-mcp（密码鉴权、JPEG 截图）
+  run_winremote.py           # winremote 服务的无窗口启动器（密钥走配置文件）
+  rotate-winremote-key.py    # 轮换 winremote 密钥并收紧文件权限
 tasks.example.csv            # .cmd 任务的映射表示例
 templates/
   task-template.xml          # 新建任务的 XML 模板（占位符版）
+  winremote-task-template.xml  # winremote 服务的开机延迟启动任务模板
 ```
 
 ## 推送到 GitHub 之前，先做这三步

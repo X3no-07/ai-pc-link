@@ -10,6 +10,7 @@ out/
 backup_windowless_*/
 *.xml
 !templates/task-template.xml
+!templates/winremote-task-template.xml
 
 __pycache__/
 *.pyc

@@ -18,6 +18,14 @@
 - SSH 只认密钥：`ssh -F <配置> <目标> "echo ok"` 在 `BatchMode yes` 下能通，才算密钥路径真的通了。顺便查 `C:\ProgramData\ssh\sshd_config` 里 `PasswordAuthentication` 是开是关：开着在可信尾网里可以接受，不知道它的状态不可以。
 - 服务以登录用户身份跑，不要以 SYSTEM 跑；桌面上没有黑框；启动脚本里不放令牌、密码。
 
+## 实测记录（2026-12-02，一台真实电脑，逐项跑过命令）
+
+- 防火墙规则“只放行一个远端地址”真实存在：`Enabled True`、`Inbound`、`Allow`。
+- 反向测试全过：局域网 IP 的 8765、8091 都拒绝连接；Tailscale IP 的 8765、8091 也拒绝连接；Tailscale IP 的 8766 能通——那是白名单里唯一放行的操控代理端口，本来就该通。
+- SSH 只认密钥：`sshd_config` 里 `PasswordAuthentication no`，密钥文件权限只给了 SYSTEM 和 Administrators。
+- winremote 的密钥文件（`auth_key.txt`、`winremote.toml`）权限是 SYSTEM + Administrators + 当前用户只读；密钥从没上过命令行，进程列表里查不到。
+- 常驻助手的开机启动有两道：Startup 文件夹的 VBS 立即启动，和一个登录后延迟 1 分钟启动的计划任务（电池限制已关），后者是抄 cua 的做法。
+
 ## 平时
 
 - Windows 大更新之后重跑一遍反向测试：防火墙规则偶尔会被重置。
