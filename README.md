@@ -1,4 +1,4 @@
-# aipclink
+# ai-pc-link
 
 远程 AI 连接电脑，在 Windows 上干活不再闪黑框。
 
