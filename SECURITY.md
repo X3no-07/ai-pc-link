@@ -28,6 +28,7 @@
 - 主操控通道带 token 鉴权（2026-12-02 01:30 实查）：`mcp_server.py` 从环境变量 `WINDOWS_MCP_AUTH_KEY` 取 token，`auth_key=token` 传给 FastMCP，没 token 服务起不来；`http_host_origin_protection` 开着，`allowed_origins` 为空。Windows-MCP 0.8.8 / fastmcp 3.4.11，版本被适配器锁死，升级前要先改适配器。
 - 截图上限已修（2026-12-02 01:30 实测）：`scripts/winremote_snapshot.py` 把宽默认压到 1920、质量 75，实测 265ms、JPEG 180,076 字节，稳稳在 MCP 客户端单条 1MB 上限之下；`AnnotatedSnapshot` 实测 235ms、196,978 字节，能返回带坐标的元素列表（当时空闲桌面只认出 1 个元素——认出多少取决于屏幕上有什么，不代表工具坏了）。
 - 整条链路的一键安装脚本 `scripts/install-full.ps1`（Tailscale + SSH + Windows-MCP + 自启 + 防火墙 + winremote）已写好，但**没在干净电脑上从头跑通过**，先当半成品用：先跑 `-WhatIf`，再分段跑。
+- MCP 卡住又修好（2026-12-02 01:45–02:00 实查实修）：`USER_CONTROL` 卡住时 `ControlStatus` 报 `state=user`、`wait_seconds` 在 8–10 秒来回跳，意思是还有输入事件在进来，保护 10 秒内不放行；后来它自己放开了（`state=ready`）。修的过程中发现两个真问题：①整屏 PNG 在 2560×1600 的屏上超 1MB 上限，`runner.py` 里加了 `WINDOWS_MCP_SCREENSHOT_SCALE=0.3`，整屏缩到 768×480、约 674KB，实测 766ms 能传回来；②改完配置不能直接在 SSH 里重启 runner——SSH 的命令跑在会话 0，MCP 启动时报 `No active interactive desktop`，必须用计划任务 `schtasks /Run /TN MuseDesktopRunnerWatch` 在用户登录会话里拉起来。另：当时电脑上两个 `runner.py` 进程（一个是另一个的父进程、CPU 0、占 1MB）已随这次重启清掉。
 
 ## 平时
 

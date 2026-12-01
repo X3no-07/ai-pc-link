@@ -278,6 +278,7 @@ def main():
     env = os.environ.copy()
     env.update(ANONYMIZED_TELEMETRY='false',
                WINDOWS_MCP_AUTH_KEY=secrets['mcp_token'],
+               WINDOWS_MCP_SCREENSHOT_SCALE='0.3',
                MUSE_ALLOW_IPS=','.join(sorted(ALLOW)) if ALLOW else '',
                PYTHONUTF8='1')
     commands = {'mcp': [str(BASE / 'mcp-env' / 'Scripts' / 'python.exe'), str(BASE / 'mcp_server.py')]}

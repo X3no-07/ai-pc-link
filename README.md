@@ -97,7 +97,8 @@
 
 ## 两个服务怎么分工
 
-- **Windows-MCP**：能读界面元素树（按名字找按钮、读窗口结构），截图是 PNG。缺点是它有个 `USER_CONTROL` 保护：真人动过鼠标键盘之后，代理操作会被挡住，得等它自己放行。
+- **Windows-MCP**：能读界面元素树（按名字找按钮、读窗口结构），截图是 PNG。缺点是它有个 `USER_CONTROL` 保护：真人动过鼠标键盘之后，代理操作会被挡住，得等它自己放行。截图默认是全分辨率 PNG，2560×1600 的屏一张就超 MCP 客户端单条 SSE 事件 1MB 的上限，所以 `runner.py` 里给它加了 `WINDOWS_MCP_SCREENSHOT_SCALE=0.3`：整屏截图缩到 768×480、约 674KB，实测能正常传回来，点坐标时按图里给的倍数（3.333）换算；要看清小字就截局部区域。
+- **别从 SSH 里直接启动 runner.py**：SSH 连过去的命令跑在会话 0（服务会话），不在用户桌面上，MCP 服务启动时会报 `No active interactive desktop`、起不来。想重启整条链，杀掉旧进程后用计划任务 `schtasks /Run /TN MuseDesktopRunnerWatch` 拉起来，任务是在用户登录会话里跑的。
 - **winremote-mcp**：只有截图 + OCR + 坐标点击，没有元素树。想点某个东西，用 `AnnotatedSnapshot`（实测 235ms、约 197KB）拿一张带编号框的图和坐标，再按坐标点。它不受 `USER_CONTROL` 影响，Windows-MCP 卡住的时候它照样能用。
 - 一句话：要按名字找东西用 Windows-MCP，要快、要稳、要绕开卡住的保护用 winremote。
 
